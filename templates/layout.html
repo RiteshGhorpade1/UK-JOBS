@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Employment & Skills</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <header>
+    <div class="container header-row">
+      <div style="flex:1;">
+        <h1 style="margin:0 0 8px 0; color: var(--accent); font-weight: 700; font-size: 1.8rem;">Employment and Skill Development Opportunities</h1>
+        {% if request.path != '/jobs' %}
+        <form action="{{ url_for('jobs_index') }}" method="get" style="display:flex; gap:8px; align-items:center; margin-top:8px;">
+          <input type="search" name="q" placeholder="Search Keywords Jobs and Skills" style="flex:1; padding:8px; border-radius:6px; border:1px solid rgba(33,118,174,0.2); background:transparent;">
+          <button type="submit" class="btn">Search</button>
+          <a href="{{ url_for('jobs_index') }}" class="btn">Show all</a>
+        </form>
+        {% endif %}
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button id="theme-toggle" class="theme-toggle" title="Toggle theme">Toggle theme</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container" style="margin-bottom:30px;">
+      <div class="card">
+        {% block content %}{% endblock %}
+      </div>
+    </div>
+  </main>
+
+  <footer style="padding:18px 40px; color:#999;">
+    <div class="container muted">
+      <small>Employment & Skills Search System</small>
+    </div>
+  </footer>
+  <script>
+    (function(){
+      const btn = document.getElementById('theme-toggle');
+      function applyTheme(t){ if(t==='dark'){ document.body.classList.add('dark'); } else { document.body.classList.remove('dark'); } }
+      const stored = localStorage.getItem('site-theme'); if(stored) applyTheme(stored);
+      btn.addEventListener('click', ()=>{ const cur = document.body.classList.contains('dark') ? 'dark' : 'light'; const next = cur === 'dark' ? 'light' : 'dark'; applyTheme(next); localStorage.setItem('site-theme', next); });
+    })();
+  </script>
+</body>
+</html>

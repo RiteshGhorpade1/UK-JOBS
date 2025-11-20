@@ -1,0 +1,356 @@
+{% extends "layout.html" %}
+{% block content %}
+<div>
+  <div style="background: linear-gradient(135deg, #e8f4f8 0%, #f5fafc 100%); padding: 20px; border-radius: 10px; margin-bottom: 20px; border: 2px solid rgba(33,118,174,0.2); box-shadow: 0 4px 12px rgba(33,118,174,0.08);">
+    <h3 style="margin: 0 0 10px 0; color: var(--accent); font-size: 1.3rem;">Welcome to the Employment & Skill Development Search System</h3>
+    <p style="margin: 0; color: #666; font-size: 0.95rem; line-height: 1.6;">
+      Search through hundreds of job opportunities and discover relevant skill development resources using advanced BM25 ranking algorithms.
+    </p>
+  </div>
+  <h2 style="margin-top:0">Keyword Search</h2>
+  <p class="muted">Search the indexed job postings (BM25 / TF-IDF). Type a query and press Enter or wait briefly.</p>
+
+  <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;">
+        <input id="job-search-input" type="search" placeholder="Eg: 'Data' or 'Care' or 'Teaching' or 'Engineer'" 
+          style="flex:1; min-width:220px; padding:10px; border-radius:8px; border:1.5px solid #b3e0f7; background:#f3fafe;" value="{{ q or '' }}" />
+
+    <button id="job-search-clear" class="btn" style="padding:8px 10px; border:1.5px solid #b3e0f7; background:#eaf6fb; color:#2176ae;">Clear</button>
+  </div>
+
+  <div style="display:flex; gap:12px; align-items:center; margin-bottom:10px; flex-wrap:wrap; background:linear-gradient(90deg,#f3fafe 80%,#eaf6fb 100%); border-radius:10px; padding:10px 8px; border:1.5px solid #b3e0f7;">
+    <label>Show:
+      <select id="results-size-select" style="border-radius:8px; border:1.5px solid #b3e0f7; background:#f3fafe;">
+        <option value="8">8</option><option value="16">16</option><option value="32">32</option><option value="64">64</option><option value="200">200 (max)</option>
+      </select>
+    </label>
+
+    <label>Date from: <input id="date-from" type="date" style="border-radius:8px; border:1.5px solid #b3e0f7; background:#f3fafe;" /></label>
+    <label>Date to: <input id="date-to" type="date" style="border-radius:8px; border:1.5px solid #b3e0f7; background:#f3fafe;" /></label>
+
+    <label>Source:
+      <select id="search-scope" style="border-radius:8px; border:1.5px solid #b3e0f7; background:#f3fafe;">
+        <option value="jobs">Indexed Jobs</option>
+        <option value="both">Both Sources</option>
+      </select>
+    </label>
+  </div>
+
+  <div style="display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap;">
+    <a href="https://www.gov.uk/find-a-job" target="_blank" rel="noopener noreferrer" 
+       style="padding: 12px 18px; background: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%); color: white; text-decoration: none; border-radius: 8px; font-weight: 600; box-shadow: 0 4px 12px rgba(33,118,174,0.25); transition: all 0.2s;" 
+       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px rgba(33,118,174,0.35)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 12px rgba(33,118,174,0.25)'">
+      📋 Jobs: Gov UK Find a Job
+    </a>
+    <a href="https://nationalcareers.service.gov.uk/" target="_blank" rel="noopener noreferrer" 
+       style="padding: 12px 18px; background: linear-gradient(135deg, var(--gold) 0%, #e6952f 100%); color: white; text-decoration: none; border-radius: 8px; font-weight: 600; box-shadow: 0 4px 12px rgba(244,162,97,0.25); transition: all 0.2s;" 
+       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px rgba(244,162,97,0.35)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 12px rgba(244,162,97,0.25)'">
+      🎓 Skills: Gov UK National Careers Service
+    </a>
+  </div>
+
+  <div id="skill-suggestions" style="margin-bottom:10px; display:flex; gap:8px; flex-wrap:wrap;"></div>
+
+  <div id="job-search-meta" class="muted" style="margin-bottom:8px;">
+    {% if results is not none %}
+      Showing results for "{{ q }}"
+    {% else %}
+      Type to search (live ranking — top 200).
+    {% endif %}
+  </div>
+
+  <ul id="jobs-list" style="list-style:none; padding:0; margin:0;">
+    {% if results is not none %}
+      {% for r in results %}
+        {% set j = r.doc %}
+        <li data-job-id="{{ j.id }}" class="job-item" style="padding:12px 0; border-top:1px solid #f0f0f0;">
+          <div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">
+            <div style="flex:1;">
+              <div style="font-weight:600; font-size:1.03rem;">
+                {% if j.url %}
+                  <a href="{{ j.url }}" target="_blank" style="color:#0066cc; text-decoration:underline;">{{ j.title }}</a>
+                {% else %}
+                  {{ j.title }}
+                {% endif %}
+              </div>
+              <div class="muted" style="margin-top:4px;">{{ j.location }} &middot; {{ j.source }}</div>
+              <div style="margin-top:8px;">{{ j.description[:300] }}{% if j.description|length > 300 %}...{% endif %}</div>
+              {% if j.skills %}
+                <div class="skills-wrap" style="margin-top:8px;">{% for s in j.skills %}<span class="pill">{{ s }}</span>{% endfor %}</div>
+              {% endif %}
+            </div>
+            <div style="margin-left:12px; text-align:right; min-width:120px;">
+              <div class="muted" style="font-size:0.9rem;">{{ j.created_at }}</div>
+              <div class="job-actions">
+                {% if j.url %}<button class="btn copy" data-url="{{ j.url }}">Copy link</button>{% endif %}
+              </div>
+              {% set score_val = r.score %}
+              {% if score_val >= 5.0 %}
+                {% set score_color = '#2e7d32' %}  {# Green - Excellent match #}
+              {% elif score_val >= 3.0 %}
+                {% set score_color = '#43a047' %}  {# Light Green - Good match #}
+              {% elif score_val >= 1.5 %}
+                {% set score_color = '#ff9800' %}  {# Orange - Fair match #}
+              {% else %}
+                {% set score_color = '#d32f2f' %}  {# Red - Weak match #}
+              {% endif %}
+              <div style="margin-top:6px; font-size:0.85rem; padding: 4px 8px; background-color: {{ score_color }}; color: white; border-radius: 4px; font-weight: 600; display: inline-block;">Score: {{ '%.3f'|format(score_val) }}</div>
+            </div>
+          </div>
+        </li>
+      {% endfor %}
+    {% else %}
+      {% for j in jobs %}
+        <li data-job-id="{{ j.id }}" class="job-item" style="padding:12px 0; border-top:1px solid #f0f0f0;">
+          <div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">
+            <div style="flex:1;">
+              <div style="font-weight:600; font-size:1.03rem;">
+                {% if j.url %}
+                  <a href="{{ j.url }}" target="_blank" class="job-title-link" style="color:#0066cc;">{{ j.title }}</a>
+                {% else %}
+                  {{ j.title }}
+                {% endif %}
+              </div>
+              <div class="muted" style="margin-top:4px;">{{ j.location }} &middot; {{ j.source }}</div>
+              <div style="margin-top:8px;">{{ j.description[:300] }}{% if j.description|length > 300 %}...{% endif %}</div>
+              {% if j.skills %}
+                <div class="skills-wrap" style="margin-top:8px;">{% for s in j.skills %}<span class="pill">{{ s }}</span>{% endfor %}</div>
+              {% endif %}
+            </div>
+            <div style="margin-left:12px; text-align:right; min-width:120px;">
+              <div class="muted" style="font-size:0.9rem;">
+                {%- if j.created_at is string -%}
+                  {{ j.created_at }}
+                {%- else -%}
+                  {{ j.created_at.strftime('%Y-%m-%d') }}
+                {%- endif -%}
+              </div>
+              <div class="job-actions">
+                {% if j.url %}<button class="btn copy" data-url="{{ j.url }}">Copy link</button>{% endif %}
+              </div>
+            </div>
+          </div>
+        </li>
+      {% endfor %}
+    {% endif %}
+  </ul>
+
+  <div id="pagination-wrap" style="text-align:center; margin-top:20px; display:block;">
+    <div style="display:inline-flex; gap:8px; align-items:center; background:#f3fafe; padding:12px; border-radius:10px; border:1.5px solid #b3e0f7;">
+      <button id="page-first" class="btn" style="padding:8px 12px; background:#eaf6fb; border:1.5px solid #b3e0f7; color:#2176ae;">First</button>
+      <button id="page-prev" class="btn" style="padding:8px 12px; background:#eaf6fb; border:1.5px solid #b3e0f7; color:#2176ae;">Previous</button>
+      <span id="page-info" style="padding:0 12px; font-weight:600; color:#1565c0;">Page 1 of 1</span>
+      <button id="page-next" class="btn" style="padding:8px 12px; background:#eaf6fb; border:1.5px solid #b3e0f7; color:#2176ae;">Next</button>
+      <button id="page-last" class="btn" style="padding:8px 12px; background:#eaf6fb; border:1.5px solid #b3e0f7; color:#2176ae;">Last</button>
+    </div>
+  </div>
+
+  <div style="margin-top:18px; padding-top:12px; border-top:1px solid #eee;">
+    <h4 style="margin:6px 0 8px 0;">Index & Ranking</h4>
+    <div class="muted" style="font-size:0.95rem;">
+      <div><strong>Indexed documents:</strong> {{ index_info.n_docs }}</div>
+      <div><strong>Indexed token types:</strong> {{ index_info.n_tokens }}</div>
+      <div><strong>Ranking model:</strong> {{ 'BM25' if index_info.bm25 else 'TF-IDF (fallback)' }}</div>
+      <div style="margin-top:8px;"><small>BM25 if available; else TF-IDF fallback. Scores shown per hit.</small></div>
+    </div>
+  </div>
+</div>
+
+<script>
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function highlight(text, tokens){ if(!text||!tokens||tokens.length===0) return escapeHtml(text); const esc=tokens.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).filter(t=>t.length>0); if(!esc.length) return escapeHtml(text); return escapeHtml(text).replace(new RegExp('(' + esc.join('|') + ')','ig'), '<mark>$1</mark>'); }
+
+let lastResults=[]; let pageSize=8; let currentPage=0; let lastQuery=''; let debounceTimer=null;
+const input = document.getElementById('job-search-input');
+const clearBtn = document.getElementById('job-search-clear');
+const meta = document.getElementById('job-search-meta');
+const ul = document.getElementById('jobs-list');
+const paginationWrap = document.getElementById('pagination-wrap');
+const pageInfo = document.getElementById('page-info');
+const pageFirst = document.getElementById('page-first');
+const pagePrev = document.getElementById('page-prev');
+const pageNext = document.getElementById('page-next');
+const pageLast = document.getElementById('page-last');
+const skillsWrap = document.getElementById('skill-suggestions');
+const sizeSelect = document.getElementById('results-size-select');
+const dateFrom = document.getElementById('date-from');
+const dateTo = document.getElementById('date-to');
+const scopeSel = document.getElementById('search-scope');
+
+function scheduleSearch(){ clearTimeout(debounceTimer); debounceTimer = setTimeout(()=>doSearch(input.value.trim()), 300); }
+
+async function doSearch(q){
+  q = (q||'').trim();
+  if(!q){
+    lastResults=[]; currentPage=0; meta.textContent='Type to search (live ranking — top 200).'; paginationWrap.style.display='none'; skillsWrap.innerHTML=''; ul.innerHTML=''; return;
+  }
+  meta.textContent='Searching…';
+  try {
+    const params = new URLSearchParams();
+    params.set('q', q);
+    params.set('size', '200');  // Always fetch all results, pagination happens client-side
+    const df = (dateFrom.value||'').trim(); if(df) params.set('date_from', df);
+    const dt = (dateTo.value||'').trim(); if(dt) params.set('date_to', dt);
+    params.set('scope', scopeSel.value||'jobs');
+    const res = await fetch('/search_jobs?' + params.toString(), { headers: {'X-Requested-With':'XMLHttpRequest'} });
+    if(!res.ok){
+      throw new Error('Search failed: ' + res.status);
+    }
+    const data = await res.json();
+    lastQuery = q;
+    lastResults = (data.results || []).map(r => ({ score: r.score, doc: r.doc }));
+    currentPage = 0;
+    pageSize = parseInt(sizeSelect.value || '8', 10);
+    renderPage();
+    updatePagination();
+    const start = currentPage * pageSize + 1;
+    const end = Math.min((currentPage + 1) * pageSize, lastResults.length);
+    meta.textContent = `Found ${lastResults.length} result(s) for "${q}" - Showing ${start}-${end}`;  
+    // If server suggests a skills page when no jobs found, render a helpful banner
+    const existingSkillsBanner = document.getElementById('no-results-skills');
+    if(existingSkillsBanner) existingSkillsBanner.remove();
+    if((data.results || []).length === 0 && data.skills_url){
+      const banner = document.createElement('div');
+      banner.id = 'no-results-skills';
+      banner.style.marginTop = '8px';
+      banner.style.padding = '10px';
+      banner.style.border = '1px solid #b3e0f7';
+      banner.style.background = '#eaf6fb';
+      banner.style.borderRadius = '8px';
+      banner.innerHTML = `<strong>No jobs found.</strong> You may find career guidance and training at <a href="${encodeURI(data.skills_url)}" target="_blank">gov.uk: Career, skills and training</a>.`;
+      meta.insertAdjacentElement('afterend', banner);
+    }
+    skillsWrap.innerHTML='';
+    if(Array.isArray(data.skills) && data.skills.length){
+      data.skills.slice(0,10).forEach(skill=>{
+        const b = document.createElement('button');
+        b.className='btn'; b.style.padding='6px 10px'; b.style.borderRadius='999px'; b.style.background='#f3f4f6'; b.style.border='1px solid #ddd'; b.style.cursor='pointer';
+        b.textContent=skill;
+        b.addEventListener('click', ()=>{ input.value = input.value ? (input.value + ' ' + skill) : skill; doSearch(input.value.trim()); });
+        skillsWrap.appendChild(b);
+      });
+    }
+  } catch(err){
+    console.error(err);
+    meta.textContent = 'Search failed — check server logs';
+  }
+}
+
+function renderPage(){
+  ul.innerHTML=''; const tokens = (lastQuery||'').toLowerCase().match(/\w{2,}/g) || [];
+  const start = currentPage * pageSize; const end = start + pageSize; const pageItems = lastResults.slice(start, end);
+  if(pageItems.length===0){ ul.innerHTML = '<li class="muted" style="padding:12px 0;">No jobs found.</li>'; paginationWrap.style.display='none'; return; }
+  for(const it of pageItems){
+    const job = it.doc; 
+    const scoreNum = (typeof it.score !== 'undefined') ? Number(it.score) : 0;
+    const score = scoreNum > 0 ? scoreNum.toFixed(3) : '';
+    
+    // RAG status color based on BM25 score
+    let scoreColor = '#9e9e9e'; // Default gray
+    if(scoreNum >= 5.0) {
+      scoreColor = '#2e7d32'; // Green - Excellent match
+    } else if(scoreNum >= 3.0) {
+      scoreColor = '#43a047'; // Light Green - Good match
+    } else if(scoreNum >= 1.5) {
+      scoreColor = '#ff9800'; // Orange - Fair match
+    } else if(scoreNum > 0) {
+      scoreColor = '#d32f2f'; // Red - Weak match
+    }
+    
+    const titleHTML = `<a href="${encodeURI(job.url||'#')}" target="_blank" class="job-title-link" style="color:#0066cc;">${highlight(job.title||'', tokens)}</a>`;
+    const snippetHTML = highlight((job.description||'').slice(0,360), tokens);
+    const location = escapeHtml(job.location||''); const source=escapeHtml(job.source||''); const date = escapeHtml(job.created_at||'');
+    const li = document.createElement('li'); li.className='job-item'; li.style.padding='12px 0'; li.style.borderTop='1px solid #f0f0f0';
+    li.innerHTML = `
+      <div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">
+        <div style="flex:1;">
+          <div style="font-weight:600; font-size:1.03rem;">${titleHTML}</div>
+          <div class="muted" style="margin-top:4px;">${location} &middot; ${source}</div>
+          <div style="margin-top:8px;">${snippetHTML}${(job.description||'').length>360?'...':''}</div>
+        </div>
+        <div style="margin-left:12px; text-align:right; min-width:120px;">
+          <div class="muted" style="font-size:0.9rem;">${date}</div>
+          ${score?`<div style="margin-top:6px; font-size:0.85rem; padding: 4px 8px; background-color: ${scoreColor}; color: white; border-radius: 4px; font-weight: 600; display: inline-block;">Score: ${escapeHtml(score)}</div>`:''}
+        </div>
+      </div>
+    `;
+    ul.appendChild(li);
+  }
+  // Update meta text with current range
+  if(lastResults.length > 0) {
+    const start = currentPage * pageSize + 1;
+    const end = Math.min((currentPage + 1) * pageSize, lastResults.length);
+    meta.textContent = `Found ${lastResults.length} result(s) for "${lastQuery}" - Showing ${start}-${end}`;
+  }
+  // Scroll to top of results after page change
+  ul.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function updatePagination(){
+  const totalPages = Math.ceil(lastResults.length / pageSize);
+  console.log('updatePagination called:', {totalPages, resultsLength: lastResults.length, pageSize, currentPage});
+  if(totalPages <= 1 || lastResults.length === 0){
+    paginationWrap.style.display='none';
+    return;
+  }
+  paginationWrap.style.display='block';
+  pageInfo.textContent = `Page ${currentPage + 1} of ${totalPages}`;
+  pageFirst.disabled = currentPage === 0;
+  pagePrev.disabled = currentPage === 0;
+  pageNext.disabled = currentPage >= totalPages - 1;
+  pageLast.disabled = currentPage >= totalPages - 1;
+}
+
+function goToPage(pageNum){
+  const totalPages = Math.ceil(lastResults.length / pageSize);
+  if(pageNum < 0) pageNum = 0;
+  if(pageNum >= totalPages) pageNum = totalPages - 1;
+  currentPage = pageNum;
+  renderPage();
+  updatePagination();
+}
+
+pageFirst.addEventListener('click', ()=>goToPage(0));
+pagePrev.addEventListener('click', ()=>goToPage(currentPage - 1));
+pageNext.addEventListener('click', ()=>goToPage(currentPage + 1));
+pageLast.addEventListener('click', ()=>{ const totalPages = Math.ceil(lastResults.length / pageSize); goToPage(totalPages - 1); });
+
+input.addEventListener('input', scheduleSearch);
+input.addEventListener('keydown', ev=>{ if(ev.key === 'Enter'){ clearTimeout(debounceTimer); doSearch(input.value.trim()); }});
+sizeSelect.addEventListener('change', ()=>{ 
+  pageSize = parseInt(sizeSelect.value || '8', 10);
+  currentPage = 0;
+  if(lastResults.length > 0) {
+    renderPage();
+    updatePagination();
+  }
+});
+[dateFrom, dateTo, scopeSel].forEach(el => { if(el) el.addEventListener('change', ()=>{ if(input.value.trim()) doSearch(input.value.trim()); }); });
+clearBtn.addEventListener('click', ()=>{ input.value=''; dateFrom.value=''; dateTo.value=''; sizeSelect.value='8'; scopeSel.value='jobs'; lastResults=[]; currentPage=0; meta.textContent='Type to search (live ranking — top 200).'; ul.innerHTML=''; skillsWrap.innerHTML=''; paginationWrap.style.display='none'; });
+
+// Copy link buttons (delegated)
+document.addEventListener('click', (ev)=>{
+  const btn = ev.target.closest && ev.target.closest('button.copy');
+  if(!btn) return;
+  const url = btn.getAttribute('data-url');
+  if(!url) return;
+  navigator.clipboard?.writeText(url).then(()=>{
+    btn.textContent = 'Copied';
+    setTimeout(()=> btn.textContent = 'Copy link', 1600);
+  }).catch(()=>{
+    const ta = document.createElement('textarea'); ta.value = url; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); btn.textContent='Copied'; setTimeout(()=> btn.textContent='Copy link',1600);}catch(e){ alert('Copy failed — open link and copy manually'); } ta.remove();
+  });
+});
+
+{% if results is not none %}
+  lastResults = {{ results|tojson }};
+  lastQuery = "{{ q|e }}";
+  pageSize = parseInt(document.getElementById('results-size-select').value||'8', 10);
+  currentPage = 0;
+  renderPage();
+  updatePagination();
+  meta.textContent = `Showing server-side results for "{{ q|e }}" (${lastResults.length} hit(s))`;
+{% else %}
+  meta.textContent = 'Type to search (live ranking — top 200).';
+{% endif %}
+</script>
+{% endblock %}

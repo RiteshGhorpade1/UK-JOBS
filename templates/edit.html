@@ -1,0 +1,16 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="card">
+  <h2>Edit Task</h2>
+  <form action="" method="post">
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <input name="title" value="{{ task.title }}" required style="padding:8px;">
+      <textarea name="description" style="padding:8px;" rows="4">{{ task.description or '' }}</textarea>
+      <div style="display:flex; gap:8px;">
+        <button class="btn primary" type="submit">Save</button>
+        <a class="btn" href="{{ url_for('index') }}">Cancel</a>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

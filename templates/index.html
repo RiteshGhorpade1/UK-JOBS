@@ -1,0 +1,37 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="card">
+  <form id="add-form" action="{{ url_for('add_task') }}" method="post" style="margin-bottom:12px;">
+    <div style="display:flex; gap:8px;">
+      <input name="title" placeholder="New task title" style="flex:1; padding:8px;" required>
+      <input name="description" placeholder="Optional description" style="flex:2; padding:8px;">
+      <button class="btn primary" type="submit">Add</button>
+    </div>
+  </form>
+
+  {% if tasks %}
+    <ul id="tasks-list" style="list-style:none; padding:0; margin:0;">
+      {% for t in tasks %}
+        <li data-task-id="{{ t.id }}" style="padding:10px 0; border-top:1px solid #f0f0f0; display:flex; align-items:center;">
+          <form class="inline" style="margin-right:12px;">
+            <button class="btn ajax-toggle" type="button" data-url="{{ url_for('toggle_task', task_id=t.id) }}">{{ '✓' if t.completed else ' ' }}</button>
+          </form>
+
+          <div style="flex:1;">
+            <div class="{{ 'task-done' if t.completed else '' }}" style="font-weight:600;">{{ t.title }}</div>
+            {% if t.description %}<div class="muted">{{ t.description }}</div>{% endif %}
+            <div class="muted" style="font-size:0.8rem;">Added: {{ t.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</div>
+          </div>
+
+          <div style="display:flex; gap:8px;">
+            <a class="btn" href="{{ url_for('edit_task', task_id=t.id) }}">Edit</a>
+            <button class="btn ajax-delete" type="button" data-url="{{ url_for('delete_task', task_id=t.id) }}">Delete</button>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">No tasks yet — add your first task above.</p>
+  {% endif %}
+</div>
+{% endblock %}
