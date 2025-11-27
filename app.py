@@ -483,7 +483,6 @@ def search_jobs():
             top_tokens = sorted(token_counts.items(), key=lambda it: (-it[1], it[0]))[:12]
             skills = [t for t,c in top_tokens if len(t)>2]
 
-        # Enhanced response with scoring details and retrieval metadata
         retrieval_info = {
             "model": "BM25" if getattr(app, "job_use_bm25", False) else "TF-IDF",
             "indexed_docs": getattr(app, "job_N_indexed", 0),
@@ -507,7 +506,6 @@ def search_jobs():
             }
 
         skills_url = "https://www.gov.uk/career-skills-and-training"
-        # include skills_url when no job results found for the query
         if len(results) == 0:
             return jsonify({"status":"ok","q":q,"results":results,"skills":skills,"skills_url":skills_url,"retrieval_info":retrieval_info})
         return jsonify({"status":"ok","q":q,"results":results,"skills":skills,"retrieval_info":retrieval_info})
@@ -565,7 +563,7 @@ def ingest_job():
 def root_redirect():
     return redirect(url_for('jobs_index'))
 
-# Todo handlers (unchanged)
+# Todo endpoints
 @app.route('/todo', methods=['GET'])
 def todo_index():
     tasks = Todo.query.order_by(Todo.created_at.desc()).all()
