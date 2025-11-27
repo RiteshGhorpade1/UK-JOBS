@@ -1,4 +1,3 @@
-
 ## About This Project
 
 This is a job search system that uses BM25 ranking to help people find relevant UK government jobs. Instead of just matching keywords, it ranks results by how well they match your search query. Built with Flask and SQLite.
@@ -145,7 +144,6 @@ python scripts/run_evaluation.py
 - National Careers Service
 
 ---
-
 
 ## Troubleshooting
 
